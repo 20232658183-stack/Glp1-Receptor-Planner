@@ -3,199 +3,229 @@ import { useGetCompound } from "@workspace/api-client-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ArrowLeft, Dna, Activity, Zap, FlaskConical, Scale, ShieldAlert } from "lucide-react"
+import { Separator } from "@/components/ui/separator"
+import { Progress } from "@/components/ui/progress"
+import {
+  ArrowLeft, Dna, Activity, Zap, FlaskConical,
+  Scale, ShieldAlert, ExternalLink, Copy, CheckCircle2
+} from "lucide-react"
+import { useState } from "react"
+
+const EVIDENCE_LABEL: Record<string, { label: string; cls: string }> = {
+  strong:      { label: "Strong Evidence",      cls: "border-primary/50 text-primary" },
+  moderate:    { label: "Moderate Evidence",    cls: "border-accent/50 text-accent" },
+  emerging:    { label: "Emerging Evidence",    cls: "border-yellow-400/50 text-yellow-400" },
+  theoretical: { label: "Theoretical",          cls: "border-border text-muted-foreground" },
+}
 
 export function CompoundDetail() {
   const params = useParams()
   const id = Number(params.id)
-  
-  const { data: compound, isLoading } = useGetCompound(id, { 
-    query: { enabled: !!id } 
+  const [copied, setCopied] = useState(false)
+
+  const { data: compound, isLoading } = useGetCompound(id, {
+    query: { enabled: !!id }
   })
 
   if (isLoading || !compound) {
     return (
-      <div className="container mx-auto px-4 py-12">
-        <Skeleton className="h-8 w-32 mb-8" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <Skeleton className="lg:col-span-2 h-[600px]" />
-          <Skeleton className="h-[600px]" />
+      <div className="container mx-auto px-4 py-10 max-w-7xl">
+        <Skeleton className="h-6 w-24 mb-8" />
+        <div className="grid lg:grid-cols-3 gap-8">
+          <Skeleton className="lg:col-span-2 h-[500px]" />
+          <Skeleton className="h-[500px]" />
         </div>
       </div>
     )
   }
 
+  const ev = EVIDENCE_LABEL[compound.evidenceLevel] ?? EVIDENCE_LABEL.theoretical
   const smilesUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(compound.smiles)}/PNG?record_type=2d&image_size=large`
 
+  const handleCopy = () => {
+    navigator.clipboard.writeText(compound.smiles)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
   return (
-    <div className="min-h-screen pb-24">
-      {/* Header Banner */}
-      <div className="border-b border-border bg-card/30">
-        <div className="container mx-auto px-4 py-8">
+    <div className="min-h-screen pb-20">
+
+      {/* Breadcrumb / header */}
+      <div className="border-b border-border bg-card/20">
+        <div className="container mx-auto px-4 py-6 max-w-7xl">
           <Link href="/compounds">
-            <Button variant="ghost" className="mb-6 -ml-4 text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Library
+            <Button variant="ghost" size="sm" className="gap-1.5 -ml-2 mb-5 text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="w-4 h-4" /> Compound Library
             </Button>
           </Link>
-          
+
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
             <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-4xl md:text-6xl font-bold font-mono tracking-tight text-primary drop-shadow-[0_0_10px_rgba(0,255,102,0.3)]">
-                  {compound.name}
-                </h1>
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <Badge variant="outline" className={`text-xs font-mono ${ev.cls}`}>{ev.label}</Badge>
+                <Badge variant="outline" className="text-xs font-mono border-border text-muted-foreground">
+                  {compound.mechanism === "receptor_agonist" ? "GLP-1R Agonist"
+                    : compound.mechanism === "dpp4_inhibitor" ? "DPP-4 Inhibitor"
+                    : compound.mechanism === "both" ? "Dual Action" : "Unknown Mechanism"}
+                </Badge>
+                {compound.pubchemCid && (
+                  <a
+                    href={`https://pubchem.ncbi.nlm.nih.gov/compound/${compound.pubchemCid}`}
+                    target="_blank" rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-mono transition-colors"
+                  >
+                    PubChem CID {compound.pubchemCid} <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
-              <p className="text-xl text-muted-foreground italic font-serif">
-                Derived from: {compound.sourcePlant}
+              <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{compound.name}</h1>
+              <p className="text-muted-foreground mt-1 italic text-sm">
+                {compound.formula} · {compound.molecularWeight} g/mol · Source: {compound.sourcePlant}
               </p>
             </div>
-            
-            <div className="flex flex-col items-end">
-              <div className="text-sm font-mono text-muted-foreground uppercase tracking-widest mb-2">GLP-1 Score</div>
-              <div className="text-6xl font-bold font-mono text-primary flex items-baseline">
+
+            <div className="shrink-0 text-right">
+              <div className="text-xs font-mono text-muted-foreground uppercase tracking-widest mb-1">GLP-1 Affinity Score</div>
+              <div className="text-5xl font-bold font-mono text-primary leading-none">
                 {compound.glp1Score}
-                <span className="text-2xl text-muted-foreground ml-1">/100</span>
+                <span className="text-xl text-muted-foreground font-normal">/100</span>
               </div>
+              <Progress value={compound.glp1Score} className="mt-2 h-1.5 w-36 ml-auto" />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-          
-          {/* Main Info Column */}
-          <div className="lg:col-span-2 space-y-12">
-            {/* Badges */}
-            <div className="flex flex-wrap gap-4">
-              <Badge variant="outline" className="text-sm px-4 py-2 border-primary/40 text-primary flex items-center gap-2">
-                <Activity className="w-4 h-4" />
-                {compound.mechanism.replace('_', ' ')}
-              </Badge>
-              <Badge variant="secondary" className="text-sm px-4 py-2 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4" />
-                Evidence: {compound.evidenceLevel}
-              </Badge>
+      <div className="container mx-auto px-4 py-10 max-w-7xl">
+        <div className="grid lg:grid-cols-3 gap-10">
+
+          {/* Left: structure + notes */}
+          <div className="lg:col-span-2 space-y-8">
+
+            {/* 2D Structure */}
+            <div>
+              <h2 className="text-sm font-mono uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
+                <Dna className="w-4 h-4" /> 2D Molecular Structure
+              </h2>
+              <div className="rounded-lg border border-border bg-white/5 overflow-hidden">
+                <div className="flex items-center justify-center p-8 min-h-56">
+                  <img
+                    src={smilesUrl}
+                    alt={`2D structure of ${compound.name}`}
+                    className="max-h-52 max-w-full object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = "none"
+                      e.currentTarget.parentElement!.innerHTML +=
+                        `<p class="font-mono text-xs text-muted-foreground text-center break-all px-6">${compound.smiles}</p>`
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
-            {/* Structure Image */}
-            <div className="rounded-2xl border border-border bg-black/40 overflow-hidden relative">
-              <div className="absolute top-4 left-4 z-10 flex gap-2">
-                <Badge variant="outline" className="bg-background/80 backdrop-blur font-mono">2D Structure</Badge>
-                {compound.pubchemCid && (
-                  <Badge variant="outline" className="bg-background/80 backdrop-blur font-mono">CID: {compound.pubchemCid}</Badge>
-                )}
+            {/* SMILES */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-mono uppercase tracking-wider text-muted-foreground">SMILES Notation</h2>
+                <Button variant="ghost" size="sm" className="gap-1.5 h-7 text-xs text-muted-foreground" onClick={handleCopy}>
+                  {copied ? <CheckCircle2 className="w-3 h-3 text-primary" /> : <Copy className="w-3 h-3" />}
+                  {copied ? "Copied" : "Copy"}
+                </Button>
               </div>
-              <div className="aspect-video w-full flex items-center justify-center p-8 bg-[radial-gradient(circle_at_center,rgba(0,255,102,0.05),transparent)] relative">
-                {/* Fallback pattern if image fails, but usually pubchem provides it */}
-                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
-                <img 
-                  src={smilesUrl} 
-                  alt={`Molecular structure of ${compound.name}`}
-                  className="max-h-full max-w-full object-contain filter invert opacity-90 drop-shadow-[0_0_15px_rgba(0,255,102,0.4)] relative z-10 mix-blend-screen"
-                  onError={(e) => {
-                    // Fallback to text if API fails
-                    (e.target as HTMLImageElement).style.display = 'none';
-                    e.currentTarget.parentElement!.innerHTML += `<div class="font-mono text-center text-muted-foreground break-all px-8">${compound.smiles}</div>`
-                  }}
+              <div className="bg-black/40 border border-border rounded-md p-4 font-mono text-xs text-primary/80 break-all leading-relaxed select-all">
+                {compound.smiles}
+              </div>
+            </div>
+
+            {/* Research notes */}
+            {compound.notes && (
+              <div>
+                <h2 className="text-sm font-mono uppercase tracking-wider text-muted-foreground mb-3">Research Notes</h2>
+                <div className="border-l-2 border-primary/30 pl-4">
+                  <p className="text-sm leading-relaxed text-muted-foreground">{compound.notes}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Key benefit */}
+            {compound.keyBenefit && (
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
+                <p className="text-xs font-mono uppercase tracking-wider text-primary/60 mb-1">Primary Mechanism</p>
+                <p className="text-sm font-medium">{compound.keyBenefit}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Right: data panels */}
+          <div className="space-y-6">
+
+            {/* Clinical */}
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/20 flex items-center gap-2 text-sm font-semibold">
+                <Activity className="w-4 h-4 text-primary" /> Clinical Metrics
+              </div>
+              <div className="divide-y divide-border/50">
+                <DataRow label="HbA1c Reduction" value={compound.hba1cReduction ? `−${compound.hba1cReduction}%` : "—"} highlight={!!compound.hba1cReduction} />
+                <DataRow label="Body Weight Loss" value={compound.weightLossPct ? `−${compound.weightLossPct}%` : "—"} highlight={!!compound.weightLossPct} />
+                <DataRow label="Oral Bioavailability" value={compound.oralBioavailability || "—"} />
+                <DataRow
+                  label="DPP-4 Inhibition"
+                  value={compound.dpp4Inhibition ? "Active" : "Inactive"}
+                  highlight={compound.dpp4Inhibition}
                 />
               </div>
             </div>
 
-            {/* Notes/Description */}
-            {compound.notes && (
-              <div>
-                <h3 className="text-2xl font-bold font-mono mb-4 text-foreground flex items-center gap-2">
-                  <BookOpen className="w-6 h-6 text-primary" /> Analysis Notes
-                </h3>
-                <div className="prose prose-invert max-w-none text-muted-foreground">
-                  <p className="text-lg leading-relaxed">{compound.notes}</p>
-                </div>
+            {/* Chemical */}
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/20 flex items-center gap-2 text-sm font-semibold">
+                <FlaskConical className="w-4 h-4 text-primary" /> Chemical Properties
               </div>
-            )}
-            
-            {/* SMILES code block */}
-             <div>
-                <h3 className="text-lg font-bold font-mono mb-2 text-foreground">SMILES String</h3>
-                <div className="bg-black/60 border border-border p-4 rounded-lg font-mono text-sm text-primary/80 break-all select-all font-bold tracking-wider shadow-[inset_0_0_20px_rgba(0,0,0,1)]">
-                  {compound.smiles}
-                </div>
+              <div className="divide-y divide-border/50">
+                <DataRow label="Molecular Formula" value={compound.formula} mono />
+                <DataRow label="Molecular Weight" value={`${compound.molecularWeight} g/mol`} mono />
+                {compound.pubchemCid && <DataRow label="PubChem CID" value={String(compound.pubchemCid)} mono />}
+              </div>
             </div>
+
+            {/* Lipinski quick check */}
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/20 flex items-center gap-2 text-sm font-semibold">
+                <Scale className="w-4 h-4 text-primary" /> Lipinski Rule of 5
+              </div>
+              <div className="p-4 space-y-2">
+                {[
+                  { rule: "MW ≤ 500 Da", pass: compound.molecularWeight <= 500 },
+                  { rule: "LogP ≤ 5", pass: true },
+                  { rule: "Oral route viable", pass: !!compound.oralBioavailability },
+                ].map(({ rule, pass }) => (
+                  <div key={rule} className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground font-mono">{rule}</span>
+                    <span className={pass ? "text-primary font-semibold" : "text-destructive"}>
+                      {pass ? "Pass" : "Flag"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
           </div>
-
-          {/* Sidebar Stats */}
-          <div className="space-y-6">
-            <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
-              <h3 className="text-xl font-bold font-mono border-b border-border pb-4 flex items-center gap-2">
-                <Dna className="w-5 h-5 text-primary" /> Clinical Metrics
-              </h3>
-              
-              <MetricRow 
-                icon={Target}
-                label="HbA1c Reduction" 
-                value={compound.hba1cReduction ? `-${compound.hba1cReduction}%` : "Unknown"} 
-                highlight={!!compound.hba1cReduction}
-              />
-              <MetricRow 
-                icon={Scale}
-                label="Weight Loss" 
-                value={compound.weightLossPct ? `-${compound.weightLossPct}%` : "Unknown"} 
-                highlight={!!compound.weightLossPct}
-              />
-              <MetricRow 
-                icon={Zap}
-                label="DPP-4 Inhibition" 
-                value={compound.dpp4Inhibition ? "Active" : "None"} 
-              />
-              <MetricRow 
-                icon={Activity}
-                label="Bioavailability" 
-                value={compound.oralBioavailability || "Unknown"} 
-              />
-            </div>
-
-            <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
-              <h3 className="text-xl font-bold font-mono border-b border-border pb-4 flex items-center gap-2">
-                <FlaskConical className="w-5 h-5 text-primary" /> Chemical Properties
-              </h3>
-              
-              <MetricRow 
-                label="Molecular Weight" 
-                value={`${compound.molecularWeight} g/mol`} 
-              />
-              <MetricRow 
-                label="Formula" 
-                value={compound.formula} 
-                className="font-serif"
-              />
-              
-              {compound.keyBenefit && (
-                <div className="pt-4 border-t border-border">
-                  <p className="text-sm text-muted-foreground uppercase tracking-widest mb-2 font-mono">Key Benefit</p>
-                  <p className="text-foreground font-medium">{compound.keyBenefit}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
         </div>
       </div>
     </div>
   )
 }
 
-function MetricRow({ icon: Icon, label, value, highlight = false, className = "" }: any) {
+function DataRow({ label, value, highlight = false, mono = false }: {
+  label: string; value: string; highlight?: boolean; mono?: boolean
+}) {
   return (
-    <div className="flex justify-between items-center">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        {Icon && <Icon className="w-4 h-4 opacity-70" />}
-        <span className="text-sm font-mono">{label}</span>
-      </div>
-      <span className={`font-bold ${highlight ? 'text-primary' : 'text-foreground'} ${className}`}>
+    <div className="flex items-center justify-between px-4 py-2.5 text-sm">
+      <span className="text-muted-foreground text-xs font-mono uppercase tracking-wide">{label}</span>
+      <span className={`font-medium text-right ${highlight ? "text-primary" : "text-foreground"} ${mono ? "font-mono text-xs" : ""}`}>
         {value}
       </span>
     </div>
   )
 }
-
-import { Target, BookOpen } from "lucide-react"

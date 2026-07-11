@@ -1,37 +1,42 @@
 import { Link, useLocation } from "wouter"
-import { Dna, Database, Terminal, BookOpen } from "lucide-react"
+import { Dna, Database, FlaskConical } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 
 export function Navbar() {
   const [location] = useLocation()
 
   const links = [
-    { href: "/compounds", label: "Library", icon: Database },
-    { href: "/screener", label: "Screener", icon: Terminal },
-    { href: "/playbook", label: "Playbook", icon: BookOpen },
+    { href: "/compounds", label: "Compound Library", icon: Database },
+    { href: "/screener", label: "In Silico Screener", icon: FlaskConical },
   ]
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-md">
-      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 group text-primary transition-colors">
-          <Dna className="w-6 h-6 group-hover:animate-pulse shadow-primary drop-shadow-[0_0_8px_rgba(0,255,102,0.8)]" />
-          <span className="font-bold tracking-tight text-lg drop-shadow-[0_0_4px_rgba(0,255,102,0.5)]">SNC</span>
+    <nav className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/90 backdrop-blur-md">
+      <div className="container mx-auto px-4 h-14 flex items-center justify-between max-w-7xl">
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <Dna className="w-5 h-5 text-primary" />
+          <span className="font-bold tracking-tight text-sm text-foreground">GLP-1 Screener</span>
+          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-border text-muted-foreground font-mono hidden sm:flex">
+            v1.0 · Open Source
+          </Badge>
         </Link>
-        
-        <div className="flex gap-6">
+
+        <div className="flex items-center gap-1">
           {links.map((link) => {
             const Icon = link.icon
             const active = location.startsWith(link.href)
             return (
-              <Link 
-                key={link.href} 
+              <Link
+                key={link.href}
                 href={link.href}
-                className={`flex items-center gap-2 text-sm font-mono uppercase tracking-wider transition-colors ${
-                  active ? "text-primary drop-shadow-[0_0_4px_rgba(0,255,102,0.5)]" : "text-muted-foreground hover:text-foreground"
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${
+                  active
+                    ? "bg-primary/10 text-primary font-medium"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span className="hidden sm:inline-block">{link.label}</span>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{link.label}</span>
               </Link>
             )
           })}

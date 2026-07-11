@@ -2,20 +2,34 @@ import { useState } from "react"
 import { Link } from "wouter"
 import { motion } from "framer-motion"
 import { useListCompounds } from "@workspace/api-client-react"
-import { CompoundMechanism } from "@workspace/api-client-react"
+import type { CompoundMechanism } from "@workspace/api-client-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Progress } from "@/components/ui/progress"
-import { Search, Filter, Dna, ArrowRight } from "lucide-react"
+import { Search, Filter, Database, ArrowUpRight, ChevronDown } from "lucide-react"
+
+const MECHANISMS: { value: CompoundMechanism | "all"; label: string }[] = [
+  { value: "all", label: "All Mechanisms" },
+  { value: "receptor_agonist", label: "GLP-1R Agonist" },
+  { value: "dpp4_inhibitor", label: "DPP-4 Inhibitor" },
+  { value: "both", label: "Dual Action" },
+]
+
+const EVIDENCE_COLOR: Record<string, string> = {
+  strong: "text-primary border-primary/40",
+  moderate: "text-accent border-accent/40",
+  emerging: "text-yellow-400 border-yellow-400/40",
+  theoretical: "text-muted-foreground border-border",
+}
 
 export function CompoundLibrary() {
   const [search, setSearch] = useState("")
   const [mechanism, setMechanism] = useState<CompoundMechanism | "all">("all")
-  const [minScore, setMinScore] = useState<number>(0)
-  
+  const [minScore, setMinScore] = useState(0)
+
   const { data: compounds, isLoading } = useListCompounds({
     search: search || undefined,
     mechanism: mechanism !== "all" ? mechanism : undefined,
@@ -23,137 +37,154 @@ export function CompoundLibrary() {
   })
 
   return (
-    <div className="min-h-screen flex flex-col pb-24">
-      {/* Header */}
-      <header className="border-b border-border bg-card/30 backdrop-blur-sm pt-12 pb-8 sticky top-16 z-40">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+    <div className="min-h-screen">
+      {/* Page header */}
+      <div className="border-b border-border bg-card/20">
+        <div className="container mx-auto px-4 py-8 max-w-7xl">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-4xl font-bold text-primary flex items-center gap-3">
-                <Dna className="w-10 h-10" /> Compound Library
+              <h1 className="text-2xl font-bold flex items-center gap-2 mb-1">
+                <Database className="w-5 h-5 text-primary" />
+                Compound Library
               </h1>
-              <p className="text-muted-foreground mt-2 font-mono max-w-xl">
-                Open-source database of naturally occurring GLP-1 activators and DPP-4 inhibitors.
+              <p className="text-sm text-muted-foreground font-mono">
+                Curated phytochemicals screened for GLP-1 receptor modulation activity
               </p>
             </div>
+            {compounds && (
+              <div className="text-right shrink-0">
+                <div className="text-2xl font-bold font-mono">{compounds.length}</div>
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">compounds</div>
+              </div>
+            )}
           </div>
 
+          <Separator className="my-5" />
+
           {/* Filters */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <div className="md:col-span-5 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
-              <Input 
-                placeholder="Search by name or source plant..." 
-                className="pl-10 bg-background/50 h-12 text-lg"
+          <div className="flex flex-col md:flex-row gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Search name or source plant…"
+                className="pl-9 h-9 text-sm bg-background"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div className="md:col-span-4 flex gap-2 overflow-x-auto pb-2 md:pb-0">
-              {(["all", "receptor_agonist", "dpp4_inhibitor", "both"] as const).map(type => (
-                <Button 
-                  key={type}
-                  variant={mechanism === type ? "default" : "outline"}
-                  onClick={() => setMechanism(type as any)}
-                  className="whitespace-nowrap"
+
+            <div className="flex gap-2 flex-wrap">
+              {MECHANISMS.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={mechanism === value ? "default" : "outline"}
+                  className="h-9 text-xs"
+                  onClick={() => setMechanism(value)}
                 >
-                  {type.replace('_', ' ')}
+                  {label}
                 </Button>
               ))}
             </div>
-            <div className="md:col-span-3 flex items-center gap-4 bg-background/50 px-4 rounded-md border border-border">
-              <span className="text-sm text-muted-foreground font-mono whitespace-nowrap">Min Score: {minScore}</span>
-              <input 
-                type="range" 
-                min="0" 
-                max="90" 
-                step="10" 
-                value={minScore} 
+
+            <div className="flex items-center gap-3 ml-auto">
+              <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
+                Min score: <strong className="text-foreground">{minScore}</strong>
+              </span>
+              <input
+                type="range" min="0" max="90" step="10"
+                value={minScore}
                 onChange={(e) => setMinScore(Number(e.target.value))}
-                className="w-full accent-primary" 
+                className="w-24 accent-primary"
               />
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
-      {/* Grid */}
-      <main className="container mx-auto px-4 pt-12 flex-1">
+      {/* Table */}
+      <div className="container mx-auto px-4 py-6 max-w-7xl">
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3, 4, 5, 6].map(i => (
-              <Skeleton key={i} className="h-64 rounded-xl" />
-            ))}
+          <div className="space-y-2">
+            {[...Array(8)].map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
           </div>
         ) : !compounds?.length ? (
-          <div className="text-center py-24 text-muted-foreground">
-            <Filter className="w-16 h-16 mx-auto mb-4 opacity-20" />
-            <h3 className="text-2xl font-mono">No compounds found</h3>
-            <p>Adjust your filters to see more results.</p>
+          <div className="py-24 text-center text-muted-foreground">
+            <Filter className="w-10 h-10 mx-auto mb-3 opacity-20" />
+            <p className="font-mono text-sm">No compounds match the current filters.</p>
           </div>
         ) : (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-          >
-            {compounds.map((compound, index) => (
-              <motion.div
-                key={compound.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <Link href={`/compounds/${compound.id}`}>
-                  <Card className="h-full hover:border-primary/50 transition-all cursor-pointer group bg-card/50 hover:bg-card/80 overflow-hidden relative">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-border group-hover:bg-primary transition-colors" />
-                    <CardContent className="p-6 flex flex-col h-full">
-                      <div className="flex justify-between items-start mb-4">
-                        <div>
-                          <h3 className="text-xl font-bold font-mono text-foreground group-hover:text-primary transition-colors">
-                            {compound.name}
-                          </h3>
-                          <p className="text-sm text-muted-foreground italic">
-                            Source: {compound.sourcePlant}
-                          </p>
-                        </div>
-                        <Badge variant={compound.evidenceLevel === 'strong' ? 'default' : compound.evidenceLevel === 'moderate' ? 'teal' : 'outline'}>
-                          {compound.evidenceLevel}
+          <>
+            {/* Column headers */}
+            <div className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 text-xs font-mono uppercase tracking-wider text-muted-foreground border-b border-border mb-1">
+              <div className="col-span-3">Compound</div>
+              <div className="col-span-2">Source</div>
+              <div className="col-span-2">Mechanism</div>
+              <div className="col-span-1 text-center">Score</div>
+              <div className="col-span-2">Binding Bar</div>
+              <div className="col-span-1 text-center">HbA1c</div>
+              <div className="col-span-1 text-right">Evidence</div>
+            </div>
+
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="divide-y divide-border/50">
+              {compounds.map((c, i) => (
+                <motion.div
+                  key={c.id}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                >
+                  <Link href={`/compounds/${c.id}`}>
+                    <div className="group grid grid-cols-12 gap-4 px-4 py-3.5 hover:bg-muted/30 rounded-md transition-colors cursor-pointer items-center">
+                      {/* Name */}
+                      <div className="col-span-12 md:col-span-3 flex items-center gap-2">
+                        <span className="font-semibold text-sm group-hover:text-primary transition-colors">{c.name}</span>
+                        <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+                      </div>
+
+                      {/* Source */}
+                      <div className="hidden md:block col-span-2 text-xs text-muted-foreground truncate" title={c.sourcePlant}>
+                        {c.sourcePlant.split(",")[0]}
+                      </div>
+
+                      {/* Mechanism */}
+                      <div className="hidden md:block col-span-2">
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          {c.mechanism === "receptor_agonist" ? "GLP-1R Agonist"
+                            : c.mechanism === "dpp4_inhibitor" ? "DPP-4 Inhibitor"
+                            : c.mechanism === "both" ? "Dual Action" : "Unknown"}
                         </Badge>
                       </div>
 
-                      <div className="mt-auto space-y-4">
-                        <div>
-                          <div className="flex justify-between text-xs font-mono mb-1 text-muted-foreground">
-                            <span>GLP-1 Score</span>
-                            <span className={compound.glp1Score > 75 ? "text-primary font-bold" : ""}>{compound.glp1Score}/100</span>
-                          </div>
-                          <Progress value={compound.glp1Score} className="h-1.5" />
-                        </div>
+                      {/* Score */}
+                      <div className="hidden md:block col-span-1 text-center font-mono text-sm font-bold text-primary">
+                        {c.glp1Score}
+                      </div>
 
-                        <div className="flex flex-wrap gap-2 pt-2">
-                          <Badge variant="secondary" className="text-[10px]">
-                            {compound.mechanism.replace('_', ' ')}
-                          </Badge>
-                          {compound.hba1cReduction && (
-                            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary/80">
-                              -{compound.hba1cReduction}% HbA1c
-                            </Badge>
-                          )}
-                        </div>
+                      {/* Bar */}
+                      <div className="hidden md:flex col-span-2 items-center">
+                        <Progress value={c.glp1Score} className="h-1.5 w-full" />
                       </div>
-                      
-                      <div className="absolute bottom-6 right-6 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-4 group-hover:translate-x-0">
-                        <ArrowRight className="text-primary w-6 h-6" />
+
+                      {/* HbA1c */}
+                      <div className="hidden md:block col-span-1 text-center text-xs font-mono text-muted-foreground">
+                        {c.hba1cReduction ? `−${c.hba1cReduction}%` : "—"}
                       </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              </motion.div>
-            ))}
-          </motion.div>
+
+                      {/* Evidence */}
+                      <div className="hidden md:flex col-span-1 justify-end">
+                        <Badge variant="outline" className={`text-[10px] font-mono ${EVIDENCE_COLOR[c.evidenceLevel] ?? ""}`}>
+                          {c.evidenceLevel}
+                        </Badge>
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </motion.div>
+          </>
         )}
-      </main>
+      </div>
     </div>
   )
 }
