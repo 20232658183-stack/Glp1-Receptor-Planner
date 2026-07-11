@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Screening Nature's Code — GLP-1 Natural Compound Screener API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: compounds
+    description: Natural compound library and screening
+  - name: playbook
+    description: 7-Day citizen science playbook
+  - name: stats
+    description: Dashboard statistics
 paths:
   /healthz:
     get:
@@ -24,6 +30,173 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /compounds:
+    get:
+      operationId: listCompounds
+      tags: [compounds]
+      summary: List all natural compounds
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Search by name or plant source
+        - name: mechanism
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [receptor_agonist, dpp4_inhibitor, both, unknown]
+          description: Filter by mechanism of action
+        - name: minScore
+          in: query
+          required: false
+          schema:
+            type: number
+          description: Minimum GLP-1 score (0-100)
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Number of results to return
+      responses:
+        "200":
+          description: List of compounds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Compound"
+
+  /compounds/top:
+    get:
+      operationId: getTopCompounds
+      tags: [compounds]
+      summary: Get top scoring compounds
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Number of top compounds to return (default 5)
+      responses:
+        "200":
+          description: Top GLP-1 scoring compounds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Compound"
+
+  /compounds/screen:
+    post:
+      operationId: screenCompound
+      tags: [compounds]
+      summary: Screen a compound by SMILES string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScreenInput"
+      responses:
+        "200":
+          description: Screening result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScreenResult"
+        "400":
+          description: Invalid SMILES or input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /compounds/{id}:
+    get:
+      operationId: getCompound
+      tags: [compounds]
+      summary: Get a single compound by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Compound detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compound"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /playbook:
+    get:
+      operationId: listPlaybookDays
+      tags: [playbook]
+      summary: Get all 7 days of the playbook
+      responses:
+        "200":
+          description: All playbook days
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlaybookDay"
+
+  /playbook/{day}:
+    get:
+      operationId: getPlaybookDay
+      tags: [playbook]
+      summary: Get a specific playbook day
+      parameters:
+        - name: day
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Playbook day detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaybookDay"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stats:
+    get:
+      operationId: getDashboardStats
+      tags: [stats]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +207,203 @@ components:
       required:
         - status
 
+    Compound:
+      type: object
+      required:
+        - id
+        - name
+        - smiles
+        - glp1Score
+        - mechanism
+        - sourcePlant
+        - molecularWeight
+        - formula
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        smiles:
+          type: string
+        pubchemCid:
+          type: ["integer", "null"]
+        molecularWeight:
+          type: number
+        formula:
+          type: string
+        sourcePlant:
+          type: string
+        mechanism:
+          type: string
+          enum: [receptor_agonist, dpp4_inhibitor, both, unknown]
+        glp1Score:
+          type: number
+          description: GLP-1 binding potential score (0-100)
+        hba1cReduction:
+          type: ["number", "null"]
+          description: Estimated HbA1c reduction percentage
+        weightLossPct:
+          type: ["number", "null"]
+          description: Estimated body weight reduction percentage
+        oralBioavailability:
+          type: ["string", "null"]
+        dpp4Inhibition:
+          type: boolean
+        keyBenefit:
+          type: string
+        evidenceLevel:
+          type: string
+          enum: [strong, moderate, emerging, theoretical]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ScreenInput:
+      type: object
+      required:
+        - smiles
+      properties:
+        smiles:
+          type: string
+          description: SMILES string of the compound to screen
+        name:
+          type: ["string", "null"]
+          description: Optional name for the compound
+
+    ScreenResult:
+      type: object
+      required:
+        - smiles
+        - glp1Score
+        - molecularWeight
+        - verdict
+        - properties
+      properties:
+        smiles:
+          type: string
+        name:
+          type: ["string", "null"]
+        glp1Score:
+          type: number
+        molecularWeight:
+          type: number
+        verdict:
+          type: string
+          enum: [promising, moderate, weak, unknown]
+        properties:
+          $ref: "#/components/schemas/MolecularProperties"
+        notes:
+          type: string
+
+    MolecularProperties:
+      type: object
+      required:
+        - hBondDonors
+        - hBondAcceptors
+        - logP
+        - rotatableBonds
+        - lipinskiCompliant
+      properties:
+        hBondDonors:
+          type: integer
+        hBondAcceptors:
+          type: integer
+        logP:
+          type: number
+        rotatableBonds:
+          type: integer
+        lipinskiCompliant:
+          type: boolean
+
+    PlaybookDay:
+      type: object
+      required:
+        - id
+        - dayNumber
+        - title
+        - subtitle
+        - description
+        - tools
+        - steps
+        - keyConcept
+      properties:
+        id:
+          type: integer
+        dayNumber:
+          type: integer
+        title:
+          type: string
+        subtitle:
+          type: string
+        description:
+          type: string
+        tools:
+          type: array
+          items:
+            type: string
+        steps:
+          type: array
+          items:
+            type: string
+        keyConcept:
+          type: string
+        highlightedCompound:
+          type: ["string", "null"]
+
+    DashboardStats:
+      type: object
+      required:
+        - totalCompounds
+        - avgGlp1Score
+        - topScoringCompound
+        - dpp4InhibitorCount
+        - receptorAgonistCount
+        - strongEvidenceCount
+        - costSavingsVsOzempic
+        - paradigmShiftMetrics
+      properties:
+        totalCompounds:
+          type: integer
+        avgGlp1Score:
+          type: number
+        topScoringCompound:
+          type: string
+        dpp4InhibitorCount:
+          type: integer
+        receptorAgonistCount:
+          type: integer
+        strongEvidenceCount:
+          type: integer
+        costSavingsVsOzempic:
+          type: string
+        paradigmShiftMetrics:
+          $ref: "#/components/schemas/ParadigmShiftMetrics"
+
+    ParadigmShiftMetrics:
+      type: object
+      required:
+        - traditionalTimeline
+        - aiTimeline
+        - traditionalCost
+        - aiCost
+        - accessibilityScore
+      properties:
+        traditionalTimeline:
+          type: string
+        aiTimeline:
+          type: string
+        traditionalCost:
+          type: string
+        aiCost:
+          type: string
+        accessibilityScore:
+          type: number
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string

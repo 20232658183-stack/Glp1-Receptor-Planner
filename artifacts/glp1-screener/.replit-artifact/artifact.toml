@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Screening Nature's Code — GLP-1 Compound Screener"
+version = "1.0.0"
+id = "artifacts/glp1-screener"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21939
+
+[services.development]
+run = "pnpm --filter @workspace/glp1-screener run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/glp1-screener", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/glp1-screener/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21939"
+BASE_PATH = "/"
