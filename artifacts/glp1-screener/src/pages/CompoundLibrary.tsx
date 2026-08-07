@@ -127,7 +127,9 @@ export function CompoundLibrary() {
             </div>
 
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="divide-y divide-border/50">
-              {compounds.map((c, i) => (
+              {compounds.map((c, i) => {
+                const evidenceLevel = c.evidenceLevel ?? "theoretical"
+                return (
                 <motion.div
                   key={c.id}
                   initial={{ opacity: 0, x: -8 }}
@@ -173,14 +175,15 @@ export function CompoundLibrary() {
 
                       {/* Evidence */}
                       <div className="hidden md:flex col-span-1 justify-end">
-                        <Badge variant="outline" className={`text-[10px] font-mono ${EVIDENCE_COLOR[c.evidenceLevel] ?? ""}`}>
-                          {c.evidenceLevel}
+                        <Badge variant="outline" className={`text-[10px] font-mono ${EVIDENCE_COLOR[evidenceLevel] ?? ""}`}>
+                          {evidenceLevel}
                         </Badge>
                       </div>
                     </div>
                   </Link>
                 </motion.div>
-              ))}
+                )
+              })}
             </motion.div>
           </>
         )}

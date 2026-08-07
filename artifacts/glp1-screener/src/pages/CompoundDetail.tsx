@@ -1,5 +1,5 @@
 import { useParams, Link } from "wouter"
-import { useGetCompound } from "@workspace/api-client-react"
+import { useGetCompound, getGetCompoundQueryKey } from "@workspace/api-client-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -24,7 +24,7 @@ export function CompoundDetail() {
   const [copied, setCopied] = useState(false)
 
   const { data: compound, isLoading } = useGetCompound(id, {
-    query: { enabled: !!id }
+    query: { enabled: !!id, queryKey: getGetCompoundQueryKey(id) }
   })
 
   if (isLoading || !compound) {
@@ -39,7 +39,7 @@ export function CompoundDetail() {
     )
   }
 
-  const ev = EVIDENCE_LABEL[compound.evidenceLevel] ?? EVIDENCE_LABEL.theoretical
+  const ev = EVIDENCE_LABEL[compound.evidenceLevel ?? "theoretical"] ?? EVIDENCE_LABEL.theoretical
   const smilesUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(compound.smiles)}/PNG?record_type=2d&image_size=large`
 
   const handleCopy = () => {
